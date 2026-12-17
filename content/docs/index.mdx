@@ -1,0 +1,58 @@
+---
+title: Introduction
+description: Share the dev server on your laptop at a public HTTPS URL, through a gateway you host yourself.
+---
+
+Open Tunnel gives a dev server running on your laptop a real, shareable URL such as
+`https://myapp.tunnel.yourdomain.com`. Anyone with the link can open it, from anywhere, until you press Ctrl+C.
+
+```bash
+npx @rogers-17/open-tunnel 5173 --name myapp
+```
+
+```
+open-tunnel  sharing localhost:5173
+
+  https://myapp.tunnel.yourdomain.com
+
+  ⚠ Anyone with this link can open your app. Dev servers may expose source
+    files and any env values bundled into the page.
+  Press Ctrl+C to stop sharing.
+```
+
+- Works with React/Vite, Next.js, Create React App, Express: anything that speaks HTTP.
+- WebSockets work, so hot reload keeps working for the people you share with.
+- Your laptop only makes outbound HTTPS connections. No open ports, no router setup.
+- Self-hosted and open source (MIT). No accounts. No runtime dependencies.
+
+## How it works
+
+```
+visitor ──HTTPS──▶ Caddy (443) ──▶ open-tunnel-server (127.0.0.1:8080)
+                                         ▲  picks an idle connection for "myapp"
+your laptop: open-tunnel ──outbound──────┘
+                 └──▶ localhost:5173
+```
+
+The npm package `@rogers-17/open-tunnel` has two commands:
+
+| Command | Runs on | Does |
+| --- | --- | --- |
+| `open-tunnel` | your laptop | registers a name with the gateway, keeps a few outbound connections open, forwards each visitor request to `localhost:<port>` |
+| `open-tunnel-server` | your server, behind Caddy | routes `<name>.tunnel.yourdomain.com` to the right laptop |
+
+## Where to start
+
+There is no central service: every share goes through a **gateway**, a small server that owns a domain.
+
+| You... | Read |
+| --- | --- |
+| just want to try it | [Quick start](/docs/quick-start) |
+| found an open gateway (no token) | [Share without a token](/docs/share-without-a-token) |
+| were given a gateway URL and a token | [Share with a token](/docs/share-with-a-token) |
+| want your own gateway | [Self-hosting](/docs/self-hosting): a small server, a (free) domain, about 20 minutes |
+
+<Cards>
+  <Card title="Quick start" href="/docs/quick-start" description="A public link in one command." />
+  <Card title="Self-hosting" href="/docs/self-hosting" description="Run your own gateway." />
+</Cards>

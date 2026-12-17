@@ -1,0 +1,23 @@
+{
+  "title": "Documentation",
+  "pages": [
+    "---Get started---",
+    "index",
+    "quick-start",
+    "install",
+    "---Share---",
+    "share-without-a-token",
+    "share-with-a-token",
+    "frameworks",
+    "---Reference---",
+    "cli",
+    "gateway",
+    "api",
+    "---Run a gateway---",
+    "self-hosting",
+    "open-mode",
+    "---More---",
+    "security",
+    "troubleshooting"
+  ]
+}

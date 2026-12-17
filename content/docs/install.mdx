@@ -1,0 +1,46 @@
+---
+title: Install
+description: Install the open-tunnel and open-tunnel-server commands, or run them with npx.
+---
+
+Open Tunnel requires **Node.js 22 or newer**.
+
+```bash
+npm install -g @rogers-17/open-tunnel
+```
+
+This gives you two commands:
+
+- `open-tunnel`: the client, on your laptop
+- `open-tunnel-server`: the gateway, on your server
+
+Check the installed version:
+
+```bash
+open-tunnel --version
+```
+
+## Without installing
+
+Run the client through npx each time:
+
+```bash
+npx @rogers-17/open-tunnel <port> [options]
+```
+
+## Update
+
+```bash
+npm install -g @rogers-17/open-tunnel@latest
+```
+
+Open mode and anonymous links need **0.2.0 or newer** on both the laptop and the gateway.
+
+## Requirements at a glance
+
+| | Requirement |
+| --- | --- |
+| Node.js | 22 or newer |
+| Runtime dependencies | none |
+| Network (laptop) | outbound HTTPS to the gateway; no open ports |
+| Gateway | a server with ports 80 and 443 open, and a domain (DuckDNS works) |

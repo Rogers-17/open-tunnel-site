@@ -1,0 +1,97 @@
+---
+title: Quick start
+description: Get a public link for a local port in one command, or try the whole thing on your own machine.
+---
+
+You need **Node.js 22 or newer** (`node --version`) and something listening on a local port, such as a Vite app
+on 5173 or any server on 3000.
+
+## Share through the public test gateway
+
+```bash
+npx @rogers-17/open-tunnel 3000 --server https://rogers-tunnel.duckdns.org
+```
+
+Replace `3000` with your dev server's port. Open Tunnel prints a link such as
+`https://swift-otter-4821.rogers-tunnel.duckdns.org`. Open it on your phone over mobile data to see it work from
+outside your network.
+
+<Callout type="warn" title="A test gateway, run by the author">
+  `rogers-tunnel.duckdns.org` is best effort: it may be offline or token-only at times. Its links are anonymous:
+  random names, 60 minutes, and visitors see a warning page first. For permanent names,
+  [run your own gateway](/docs/self-hosting).
+</Callout>
+
+What you see:
+
+```
+open-tunnel  sharing localhost:3000
+
+  https://swift-otter-4821.rogers-tunnel.duckdns.org
+
+  Anonymous link: expires at 17:42 (60 min). Visitors see a warning page first.
+  ⚠ Anyone with this link can open your app. Dev servers may expose source
+    files and any env values bundled into the page.
+  Press Ctrl+C to stop sharing.
+
+16:42:07  GET /
+16:42:08  GET /ws
+```
+
+Each visitor request prints one line. Press **Ctrl+C** to stop sharing.
+
+## Try everything locally in 60 seconds
+
+No server needed: the gateway runs on your machine and `*.localhost` stands in for your domain. This uses a clone
+of the repository, which includes a demo app. Use three terminals in the cloned folder.
+
+```bash
+git clone https://github.com/Rogers-17/open-tunnel.git
+cd open-tunnel
+npm install
+```
+
+<Tabs items={['PowerShell', 'bash']}>
+<Tab value="PowerShell">
+
+```powershell
+# Terminal 1: a demo app on port 3000
+npm run demo
+
+# Terminal 2: the gateway
+$env:OPEN_TUNNEL_TOKENS = "local-dev-token-change-me-0123456789abcdef"
+npm run gateway
+
+# Terminal 3: share port 3000
+$env:OPEN_TUNNEL_SERVER = "http://localhost:8080"
+$env:OPEN_TUNNEL_TOKEN  = "local-dev-token-change-me-0123456789abcdef"
+npm run client -- 3000 --name myapp
+```
+
+If PowerShell blocks `npm.ps1`, type `npm.cmd` instead of `npm`.
+
+</Tab>
+<Tab value="bash">
+
+```bash
+# Terminal 1: a demo app on port 3000
+npm run demo
+
+# Terminal 2: the gateway
+export OPEN_TUNNEL_TOKENS="local-dev-token-change-me-0123456789abcdef"
+npm run gateway
+
+# Terminal 3: share port 3000
+export OPEN_TUNNEL_SERVER="http://localhost:8080"
+export OPEN_TUNNEL_TOKEN="local-dev-token-change-me-0123456789abcdef"
+npm run client -- 3000 --name myapp
+```
+
+</Tab>
+</Tabs>
+
+Open [http://myapp.localhost:8080](http://myapp.localhost:8080) in the same computer's browser. The page shows
+"Hello from port 3000" and `WebSocket: echo received`.
+
+`myapp.localhost` only works on the computer running the gateway. To open a link on your phone you need a public
+gateway: the test gateway above, or [your own](/docs/self-hosting).

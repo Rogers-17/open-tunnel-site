@@ -39,6 +39,11 @@ Open <http://localhost:3000> for the landing page and <http://localhost:3000/doc
 No variables are required. `GITHUB_TOKEN` (optional, server-only) raises the GitHub API rate limit for the star
 count; see `.env.example`.
 
+## Analytics
+
+The site uses [Vercel Web Analytics](https://vercel.com/docs/analytics) for page views. It sets no cookies. Nothing is
+sent in development; it starts collecting once Analytics is enabled for the project on Vercel.
+
 ## Contributing
 
 Fixes to the docs are welcome: every docs page has an "Edit on GitHub" link. Keep commands and limits identical to

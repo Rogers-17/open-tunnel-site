@@ -1,0 +1,254 @@
+---
+title: Self-hosting
+description: Run open-tunnel-server on a small VPS behind Caddy, with DNS and systemd. About 20 minutes.
+---
+
+This guide puts `open-tunnel-server` on an Amazon EC2 instance behind Caddy, which handles HTTPS automatically.
+Any Linux VPS works the same way. Replace `tunnel.example.com` with your own subdomain throughout.
+
+**You need:** a small server (an EC2 t3.micro or t4g.micro is plenty), a domain whose DNS you control (or a free
+DuckDNS name), and SSH access.
+
+```
+visitor ──HTTPS:443──▶ Caddy ──▶ open-tunnel-server 127.0.0.1:8080 ◀── your laptop (outbound HTTPS)
+```
+
+<Steps>
+<Step>
+
+### Give the server a fixed IP
+
+A normal EC2 public IP changes when the instance stops and starts, which would break your DNS.
+
+EC2 console → **Elastic IPs** → **Allocate Elastic IP address** → select it → **Actions → Associate** → choose your
+instance.
+
+</Step>
+<Step>
+
+### Open only ports 22, 80 and 443
+
+EC2 console → your instance → **Security** → security group → **Edit inbound rules**:
+
+| Type | Port | Source |
+| --- | --- | --- |
+| SSH | 22 | My IP |
+| HTTP | 80 | 0.0.0.0/0 and ::/0 (Let's Encrypt validation and redirects) |
+| HTTPS | 443 | 0.0.0.0/0 and ::/0 |
+
+**Do not open 8080.** The gateway only listens on 127.0.0.1.
+
+</Step>
+<Step>
+
+### Point DNS at the server
+
+At your DNS provider, create two records:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| A | `tunnel.example.com` | your Elastic IP |
+| A | `*.tunnel.example.com` | your Elastic IP |
+
+**No domain? Use DuckDNS (free).** Sign in at [duckdns.org](https://www.duckdns.org), add a name such as
+`mytunnel`, and set its IP to your Elastic IP. DuckDNS answers for every name under it, so
+`mytunnel.duckdns.org` and `anything.mytunnel.duckdns.org` both point at your server. Use
+`https://mytunnel.duckdns.org` wherever this guide says `https://tunnel.example.com`.
+
+Check from your laptop (allow a few minutes):
+
+```bash
+nslookup tunnel.example.com
+nslookup anything.tunnel.example.com
+```
+
+</Step>
+<Step>
+
+### Install Node.js 22
+
+SSH in (`ssh -i your-key.pem ubuntu@<elastic-ip>`). Check your OS with `cat /etc/os-release`.
+
+<Tabs items={['Ubuntu 26.04', 'Older Ubuntu', 'Amazon Linux 2023']}>
+<Tab value="Ubuntu 26.04">
+
+```bash
+sudo apt-get update && sudo apt-get install -y nodejs npm
+```
+
+</Tab>
+<Tab value="Older Ubuntu">
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt-get install -y nodejs
+```
+
+</Tab>
+<Tab value="Amazon Linux 2023">
+
+```bash
+curl -fsSL https://rpm.nodesource.com/setup_22.x | sudo bash -
+sudo dnf install -y nodejs
+```
+
+</Tab>
+</Tabs>
+
+`node --version` should print v22 or newer.
+
+</Step>
+<Step>
+
+### Install Caddy
+
+On Ubuntu 24.04 or newer, Ubuntu's own package works:
+
+```bash
+sudo apt-get install -y caddy
+```
+
+For older Ubuntu, Amazon Linux or the latest Caddy, follow
+[Caddy's install guide](https://caddyserver.com/docs/install).
+
+</Step>
+<Step>
+
+### Install the gateway
+
+```bash
+sudo npm install -g @rogers-17/open-tunnel
+which open-tunnel-server                 # usually /usr/local/bin/open-tunnel-server
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin opentunnel
+```
+
+</Step>
+<Step>
+
+### Create a token and the config file
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+sudo install -m 600 /dev/null /etc/open-tunnel.env
+sudo nano /etc/open-tunnel.env
+```
+
+```ini title="/etc/open-tunnel.env"
+OPEN_TUNNEL_PUBLIC_URL=https://tunnel.example.com
+OPEN_TUNNEL_TOKENS=<paste-token-here>
+```
+
+Add more tokens comma-separated, one per person you trust to share through this gateway. Type the token in the
+editor, not on the command line, so it stays out of your shell history.
+
+</Step>
+<Step>
+
+### Run the gateway as a service
+
+```bash
+sudo curl -fsSL https://raw.githubusercontent.com/Rogers-17/open-tunnel/main/examples/open-tunnel.service -o /etc/systemd/system/open-tunnel.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now open-tunnel
+sleep 3
+curl http://127.0.0.1:8080/healthz      # ok
+```
+
+The unit runs the gateway as the unprivileged `opentunnel` user with systemd sandboxing. If `which
+open-tunnel-server` printed a different path, fix `ExecStart` in `/etc/systemd/system/open-tunnel.service`, then
+run `sudo systemctl daemon-reload && sudo systemctl restart open-tunnel`.
+
+If `curl` can't connect, `sudo journalctl -u open-tunnel -n 30 --no-pager` shows why (usually a typo in
+`/etc/open-tunnel.env`).
+
+</Step>
+<Step>
+
+### Configure Caddy
+
+```bash
+sudo curl -fsSL https://raw.githubusercontent.com/Rogers-17/open-tunnel/main/examples/Caddyfile -o /etc/caddy/Caddyfile
+sudo nano /etc/caddy/Caddyfile          # set your email
+sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo systemctl enable caddy
+sudo systemctl restart caddy
+```
+
+`validate` should end with `Valid configuration`. The Caddyfile looks like this:
+
+```text title="/etc/caddy/Caddyfile"
+{
+	email you@example.com
+
+	on_demand_tls {
+		ask http://127.0.0.1:8080/_caddy/ask
+	}
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+
+	reverse_proxy 127.0.0.1:8080 {
+		flush_interval -1
+	}
+}
+```
+
+It uses **on-demand TLS**: Caddy asks the gateway before issuing a certificate, so it only gets certificates for
+`tunnel.example.com` and for tunnels that are live. The first visit to a new name takes 1-3 seconds while the
+certificate is issued. If you will run [open mode](/docs/open-mode), use its wildcard setup instead.
+
+Check from your laptop:
+
+```bash
+curl https://tunnel.example.com/healthz     # ok
+```
+
+</Step>
+<Step>
+
+### Share from your laptop
+
+<Tabs items={['PowerShell', 'bash']}>
+<Tab value="PowerShell">
+
+```powershell
+$env:OPEN_TUNNEL_SERVER = "https://tunnel.example.com"
+$env:OPEN_TUNNEL_TOKEN  = "<the token from step 7>"
+npx @rogers-17/open-tunnel 5173 --name myapp
+```
+
+</Tab>
+<Tab value="bash">
+
+```bash
+export OPEN_TUNNEL_SERVER="https://tunnel.example.com"
+export OPEN_TUNNEL_TOKEN="<the token from step 7>"
+npx @rogers-17/open-tunnel 5173 --name myapp
+```
+
+</Tab>
+</Tabs>
+
+Open the printed URL on your phone using mobile data (not Wi-Fi) to prove it works from outside your network.
+
+</Step>
+</Steps>
+
+## Operating it
+
+| Task | Command |
+| --- | --- |
+| Gateway logs (one line per request) | `journalctl -u open-tunnel -f` |
+| Caddy and certificate logs | `journalctl -u caddy -f` |
+| Add or revoke a token | edit `/etc/open-tunnel.env`, then `sudo systemctl restart open-tunnel` |
+| Update | `sudo npm install -g @rogers-17/open-tunnel@latest && sudo systemctl restart open-tunnel` |
+
+Restarting the gateway drops live tunnels for a moment. Clients reconnect and re-register automatically.
+
+## A spending alert
+
+If you run on a cloud provider, set a monthly budget with an email alert (AWS: **Billing and Cost Management →
+Budgets → Create budget**). Outbound traffic beyond the free allowance is billed.

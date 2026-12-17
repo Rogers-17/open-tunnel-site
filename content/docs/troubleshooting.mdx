@@ -1,0 +1,42 @@
+---
+title: Troubleshooting
+description: Common messages and what to do about them.
+---
+
+## On your laptop
+
+| Message | Fix |
+| --- | --- |
+| `Missing gateway URL` | Pass `--server https://…` or set `OPEN_TUNNEL_SERVER` |
+| `Could not reach the gateway` | Check the URL. For your own gateway: DNS must point at the server, port 443 must be open and Caddy running |
+| `Invalid token` | The token doesn't match one in the gateway's `OPEN_TUNNEL_TOKENS`. On an open gateway, unset `OPEN_TUNNEL_TOKEN` instead |
+| `This gateway needs a token` | No token, and the gateway isn't in open mode. Ask the owner for one |
+| `Custom names need a token` | Anonymous links get random names. Drop `--name`, or use a token |
+| `Name "myapp" is in use` | Someone else has it. Try another `--name` |
+| `The public gateway is full` / `Too many anonymous links` | Open-mode limits. Wait, or stop another link |
+| `Nothing is listening on localhost:3000 yet` | Start your dev server, or check the port number |
+| `could not open a data connection` | Something between laptop and gateway blocks HTTP Upgrade. The gateway should use the Caddyfile from the repository |
+
+On Windows, a variable saved with `SetEnvironmentVariable` only reaches **new** terminals. VS Code terminals keep the
+values VS Code started with: quit VS Code completely and reopen it.
+
+## In the browser
+
+| Symptom | Fix |
+| --- | --- |
+| `502 nothing is listening on localhost:<port>` | Your dev server isn't running on that port |
+| `503 Tunnel busy` | The laptop is reconnecting or overloaded. Check the client terminal |
+| `404 No tunnel named …` | The client isn't running, or the name is mistyped |
+| Certificate error on the first visit | Wait a few seconds and refresh. On your gateway, check `journalctl -u caddy` (ports 80 and 443 must be open) |
+| `myapp.localhost` doesn't open on a phone | `*.localhost` always means "this device". Use a public gateway to test on a phone |
+| Hot reload doesn't connect | See [Frameworks](/docs/frameworks): Vite `hmr.clientPort: 443`, Next.js `allowedDevOrigins` |
+
+## On your gateway
+
+| Symptom | Fix |
+| --- | --- |
+| `curl http://127.0.0.1:8080/healthz` fails | `sudo journalctl -u open-tunnel -n 30 --no-pager`; usually a typo in `/etc/open-tunnel.env` |
+| Wildcard certificate never arrives | `journalctl -u caddy` shows the DNS error. Check the DuckDNS token and that `caddy list-modules` lists `dns.providers.duckdns` |
+| Open mode refuses to start | It needs `OPEN_TUNNEL_ABUSE_URL` set to an `https://` link |
+
+Still stuck? [Open an issue](https://github.com/Rogers-17/open-tunnel/issues/new) with the exact message.

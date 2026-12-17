@@ -1,0 +1,52 @@
+---
+title: Security
+description: What a public link exposes, what Open Tunnel protects, and how to share safely.
+---
+
+Open Tunnel puts your laptop's dev server on the public internet. Read this before you share anything that matters.
+
+## What you expose
+
+- **Anyone with the link can open your app** while you're sharing. There is no visitor login. Don't share dev
+  servers that hold real data or secrets.
+- **Dev servers serve source files.** Vite and similar tools send your source to the browser, and any `VITE_*` or
+  `NEXT_PUBLIC_*` env values are visible in the page.
+- **Bots find new links within seconds.** Every HTTPS certificate is published in public Certificate Transparency
+  logs, and scanners probe new names for `/.env`, `/.git/`, backups and keys. Keep such files out of the folder you
+  share, and stop sharing when you're done.
+- **Your dev server's proxy is shared too.** If `vite.config` (or similar) proxies `/api` to another local server,
+  that server is reachable through the tunnel, logins included.
+
+<Callout type="warn" title="Stop sharing when you're done">
+  Press Ctrl+C. The link stops working at once and the name is released.
+</Callout>
+
+## What Open Tunnel does for you
+
+**Client**
+
+- Only ever connects to `localhost:<port>`. Nothing the gateway sends can point it at another machine or port.
+- Refuses a plain `http://` gateway unless it is on localhost.
+- Reads the token from `OPEN_TUNNEL_TOKEN` and never prints it.
+
+**Gateway**
+
+- Only people with a token can create tunnels, unless the owner turns on [open mode](/docs/open-mode).
+- Tokens are compared in constant time and never accepted on the command line.
+- Listens on `127.0.0.1` behind Caddy, routes strictly by `Host`, and answers unknown names with `404`.
+- Rate-limits each visitor IP and caps tunnels per token and connections per tunnel.
+- Asks before issuing certificates, so Caddy only gets them for live tunnels.
+- Logs method, path (without query string), status, duration and visitor IP. Never headers, cookies or bodies.
+
+**Open mode**
+
+- Anonymous links get random names only, last 60 minutes, and show visitors a warning page with a Report abuse
+  link.
+- The warning page uses a strict Content Security Policy and cannot be framed; its cookie is removed before
+  requests reach your app.
+- The gateway logs each anonymous tunnel's creator IP so the owner can act on abuse reports and ban addresses.
+
+## Reporting a vulnerability
+
+Open an issue on [GitHub](https://github.com/Rogers-17/open-tunnel/issues) without exploit details, and ask for a
+private contact.

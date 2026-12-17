@@ -1,0 +1,53 @@
+---
+title: Frameworks
+description: Notes for Vite, Create React App, Next.js and Express.
+---
+
+Open Tunnel forwards plain HTTP and WebSockets, so any dev server works. A few frameworks check the `Host` header
+or the page's origin; these notes cover them.
+
+## Vite and Create React App
+
+They work out of the box. With the default `--host-header rewrite`, your app sees `Host: localhost:<port>`, so host
+checks pass.
+
+If hot reload can't connect over HTTPS, set the client port in `vite.config`:
+
+```ts title="vite.config.ts"
+export default defineConfig({
+  server: {
+    hmr: { clientPort: 443 },
+  },
+});
+```
+
+## Next.js
+
+If dev assets or hot reload are blocked as cross-origin, allow your tunnel domain in `next.config`:
+
+```js title="next.config.mjs"
+const nextConfig = {
+  allowedDevOrigins: ['*.tunnel.yourdomain.com'],
+};
+
+export default nextConfig;
+```
+
+Or try `--host-header preserve`, which passes the public host through to your app.
+
+## Express and other servers
+
+Nothing to configure. Your app can read the public host from `X-Forwarded-Host` and the scheme from
+`X-Forwarded-Proto`:
+
+```js
+app.get('/', (req, res) => {
+  const publicUrl = `${req.get('x-forwarded-proto')}://${req.get('x-forwarded-host')}`;
+  res.send(`Shared at ${publicUrl}`);
+});
+```
+
+## Dev server proxies
+
+If your dev server proxies `/api` to another local server (for example Vite's `server.proxy`), that server is
+reachable through the tunnel too, logins included. See [Security](/docs/security).

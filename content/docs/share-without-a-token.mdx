@@ -1,0 +1,64 @@
+---
+title: Share without a token
+description: Use an open gateway to get an anonymous link with no token and no sign-up.
+---
+
+Some gateways run in **open mode**, so anyone can share without a token. Pass the gateway's URL with `--server`:
+
+```bash
+npx @rogers-17/open-tunnel 5173 --server https://rogers-tunnel.duckdns.org
+```
+
+(`rogers-tunnel.duckdns.org` is the author's test gateway. It may be offline or token-only at times.)
+
+```
+open-tunnel  sharing localhost:5173
+
+  https://swift-otter-4821.rogers-tunnel.duckdns.org
+
+  Anonymous link: expires at 17:42 (60 min). Visitors see a warning page first.
+  ⚠ Anyone with this link can open your app. ...
+```
+
+Make sure no `OPEN_TUNNEL_TOKEN` is set in your terminal: a wrong token is always rejected, never downgraded to an
+anonymous link. In PowerShell: `Remove-Item Env:OPEN_TUNNEL_TOKEN`. In bash: `unset OPEN_TUNNEL_TOKEN`.
+
+## Limits of anonymous links
+
+Anonymous links are deliberately limited so a gateway open to strangers survives:
+
+| Limit | Value |
+| --- | --- |
+| Name | random only. `--name` needs a token |
+| Lifetime | 60 minutes, then the link ends and open-tunnel exits. Run it again for a new link |
+| Per address | 2 links at once, 10 new links an hour |
+| Per gateway | 20 anonymous links at once |
+| Traffic | 500 MB per link, both directions |
+
+When the link expires you see:
+
+```
+This anonymous link expired after 60 minutes. Run open-tunnel again for a new link, or ask the gateway owner for a token for a permanent name.
+```
+
+## The visitor warning page
+
+Before your app, visitors see a page that says they are about to visit a shared dev site, with **Continue to the
+site** and **Report abuse** buttons.
+
+- It appears only for page loads in a browser (`GET` requests that accept HTML). `fetch` calls, assets, WebSockets
+  and hot reload go straight through.
+- After **Continue**, a cookie keeps it away for an hour. The cookie is removed before the request reaches your app.
+- Scripts and tests can skip it with the header `open-tunnel-skip-warning: 1`:
+
+```bash
+curl -H "open-tunnel-skip-warning: 1" https://swift-otter-4821.rogers-tunnel.duckdns.org/
+```
+
+## Privacy
+
+The gateway owner sees the IP address that created each anonymous link and can ban it. Don't share anything you
+wouldn't want a stranger to see.
+
+Need a permanent name? Ask the gateway owner for a token ([Share with a token](/docs/share-with-a-token)) or
+[run your own gateway](/docs/self-hosting).

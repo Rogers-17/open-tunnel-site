@@ -1,0 +1,73 @@
+---
+title: Share with a token
+description: Use a gateway URL and token to share with a name you choose and no time limit.
+---
+
+With a token from the gateway owner you get:
+
+- a name you choose (`--name myapp` gives `https://myapp.tunnel.yourdomain.com`)
+- no time limit and no warning page
+- the same name back after a short disconnect
+
+## Share
+
+<Tabs items={['PowerShell', 'bash']}>
+<Tab value="PowerShell">
+
+```powershell
+$env:OPEN_TUNNEL_SERVER = "https://tunnel.yourdomain.com"
+$env:OPEN_TUNNEL_TOKEN  = "<your token>"
+open-tunnel 5173 --name myapp
+```
+
+</Tab>
+<Tab value="bash">
+
+```bash
+export OPEN_TUNNEL_SERVER="https://tunnel.yourdomain.com"
+export OPEN_TUNNEL_TOKEN="<your token>"
+open-tunnel 5173 --name myapp
+```
+
+</Tab>
+</Tabs>
+
+Prefer the environment variable to `--token`, so the token stays out of your shell history.
+
+## Save the values for every terminal
+
+<Tabs items={['PowerShell', 'bash']}>
+<Tab value="PowerShell">
+
+```powershell
+[Environment]::SetEnvironmentVariable("OPEN_TUNNEL_SERVER", "https://tunnel.yourdomain.com", "User")
+[Environment]::SetEnvironmentVariable("OPEN_TUNNEL_TOKEN", "<your token>", "User")
+```
+
+Saved values reach **new** terminals only. VS Code terminals keep the values VS Code started with, so quit VS Code
+completely (File → Exit) and reopen it.
+
+</Tab>
+<Tab value="bash">
+
+Add the two `export` lines to `~/.bashrc` or `~/.zshrc`, then open a new terminal.
+
+</Tab>
+</Tabs>
+
+## Names
+
+- 1-63 lowercase letters, digits and hyphens.
+- Reserved names can't be used: `www`, `api`, `admin`, `tunnel`, `mail`, `ftp`, `dashboard`, `status`, `gateway`, `localhost`.
+- If a name is in use you see `Name "myapp" is in use. Try --name myapp-2.`
+- Leave out `--name` for a random one such as `swift-otter-4821`.
+
+## Reconnecting
+
+If your Wi-Fi drops, the client reconnects with backoff. The gateway holds your name for 30 seconds, so a
+reconnecting laptop keeps its URL:
+
+```
+16:50:12  Connection to the gateway lost (<reason>). Reconnecting…
+16:50:14  Reconnected.
+```

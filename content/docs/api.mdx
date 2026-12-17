@@ -1,0 +1,70 @@
+---
+title: Programmatic API
+description: Open a tunnel or start a gateway from your own Node.js code.
+---
+
+The package exports `openTunnel` and `createGateway`. It is ESM only and needs Node.js 22 or newer.
+
+```bash
+npm install @rogers-17/open-tunnel
+```
+
+## openTunnel
+
+```ts
+import { openTunnel } from '@rogers-17/open-tunnel';
+
+const tunnel = await openTunnel({
+  server: 'https://tunnel.yourdomain.com',
+  token: process.env.OPEN_TUNNEL_TOKEN,
+  port: 5173,
+  name: 'myapp',
+  onRequest: (request) => console.log(request.method, request.path),
+  onEvent: (event) => console.log(event.type),
+});
+
+console.log(tunnel.url); // https://myapp.tunnel.yourdomain.com
+await tunnel.close();
+```
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `server` | `string \| URL` | Gateway URL |
+| `token` | `string` (optional) | Client token. Leave out for an anonymous tunnel on an open gateway |
+| `port` | `number` | Local port to share |
+| `name` | `string` (optional) | Requested subdomain. Random when omitted |
+| `hostHeader` | `'rewrite' \| 'preserve'` | Same as `--host-header` |
+| `sockets` | `number` | Idle connections to keep open |
+| `onRequest` | `(request) => void` | Called per visitor request with `method` and `path` (no query string) |
+| `onEvent` | `(event) => void` | Connection events, below |
+
+The returned `Tunnel` has `url`, `name`, `anonymous`, `expiresAt` (a `Date` for anonymous tunnels) and `close()`.
+If the gateway refuses the tunnel, `openTunnel` rejects with a `TunnelOpenError` whose `status` is the HTTP status.
+
+### Events
+
+| `event.type` | Meaning |
+| --- | --- |
+| `disconnected` | Lost the gateway; `event.reason` says why. Reconnecting |
+| `reconnected` | Back online with the same URL |
+| `url-changed` | The name was taken while offline; `event.url` is the new URL |
+| `fatal` | Cannot continue; `event.message` says why |
+| `expired` | An anonymous link reached the end of its lifetime. The tunnel is already closed |
+
+## createGateway
+
+```ts
+import { createGateway } from '@rogers-17/open-tunnel';
+
+const gateway = createGateway({
+  publicUrl: 'https://tunnel.yourdomain.com',
+  tokens: [process.env.MY_TOKEN!],
+});
+
+await gateway.listen();
+// later
+await gateway.close();
+```
+
+Add `open: true` and `abuseUrl: 'https://…'` for open mode. Limits such as `maxTunnelsPerToken`,
+`rateLimitPerMinute` and `anonTtlMs` can be overridden; see `GatewayOptions` in the package types.

@@ -1,0 +1,73 @@
+---
+title: Gateway reference
+description: Options, environment variables, limits and admin routes of open-tunnel-server.
+---
+
+```
+open-tunnel-server --public-url https://tunnel.yourdomain.com
+```
+
+The gateway listens on `127.0.0.1:8080` by default, behind Caddy, which handles HTTPS. Tunnels live at
+`<name>.<public host>`. Follow [Self-hosting](/docs/self-hosting) to run it as a service.
+
+## Options
+
+| Option / env | Default | Description |
+| --- | --- | --- |
+| `--public-url` / `OPEN_TUNNEL_PUBLIC_URL` | required | Public base URL. Tunnels live at `<name>.<host>` |
+| `--port` / `OPEN_TUNNEL_PORT` | `8080` | Listen port |
+| `--host` | `127.0.0.1` | Listen address. Keep loopback and let Caddy face the internet |
+| `OPEN_TUNNEL_TOKENS` | required unless `--open` | Comma-separated client tokens, at least 32 characters each |
+| `--open` / `OPEN_TUNNEL_OPEN=true` | off | [Open mode](/docs/open-mode): anyone may create anonymous tunnels. Needs a wildcard certificate |
+| `--abuse-url` / `OPEN_TUNNEL_ABUSE_URL` | required with `--open` | `https://` link for abuse reports, shown on the warning page |
+| `OPEN_TUNNEL_BANNED_IPS` | none | Comma-separated addresses that may not create anonymous tunnels |
+
+Tokens are never accepted as command-line arguments, because they would leak into shell history and `ps`.
+
+## Generate a token
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
+
+Give each person their own token. Revoke one by removing it from `OPEN_TUNNEL_TOKENS` and restarting.
+
+## Built-in limits
+
+| Limit | Value |
+| --- | --- |
+| Tunnels per token | 5 |
+| Idle connections per tunnel | 10 |
+| Requests per minute per visitor IP | 300 |
+| Name held after a laptop disconnects | 30 seconds |
+
+Anonymous tunnels (open mode) add: 2 per creator IP at once, 10 new per IP per hour, 20 on the gateway, 500 MB of
+traffic each, 60 minutes each.
+
+## HTTP routes
+
+| Route (on the public host) | Who | Purpose |
+| --- | --- | --- |
+| `POST /api/tunnels` | clients | create a tunnel |
+| `DELETE /api/tunnels/:id` | clients | end a tunnel |
+| `GET /api/connect` | clients | open one data connection (HTTP Upgrade) |
+| `GET /healthz` | anyone | returns `ok` |
+| `GET /_caddy/ask?domain=` | the server itself | lets Caddy's on-demand TLS issue certificates only for live tunnels |
+
+## Admin routes
+
+Owner-only routes answer on the server itself, never through Caddy. Use them over SSH:
+
+| Task | Command |
+| --- | --- |
+| List tunnels | `curl -s http://127.0.0.1:8080/_admin/tunnels` |
+| Close a tunnel and ban its creator | `curl -s -X POST "http://127.0.0.1:8080/_admin/ban?name=<name>"` |
+| Ban an address | `curl -s -X POST "http://127.0.0.1:8080/_admin/ban?ip=<ip>"` |
+| Lift a ban | `curl -s -X POST "http://127.0.0.1:8080/_admin/unban?ip=<ip>"` |
+
+Bans last until the gateway restarts. Keep one with `OPEN_TUNNEL_BANNED_IPS`.
+
+## Logs
+
+One line per request: time, tunnel name, method, path (without query string), status, duration and visitor IP.
+Headers, cookies, bodies, query strings, tokens and secrets are never logged.

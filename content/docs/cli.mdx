@@ -1,0 +1,65 @@
+---
+title: CLI reference
+description: Every option of the open-tunnel client, with defaults and environment variables.
+---
+
+```
+open-tunnel <port> [options]
+```
+
+`<port>` is the local port of the app to share. The client only ever connects to `localhost:<port>`
+(`127.0.0.1`, then `::1`).
+
+## Options
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--name <name>` | random (`swift-otter-4821`) | Subdomain: 1-63 lowercase letters, digits, hyphens. Needs a token |
+| `--server <url>` | `$OPEN_TUNNEL_SERVER` | Gateway URL. Must be `https://` (plain `http://` only for localhost) |
+| `--token <token>` | `$OPEN_TUNNEL_TOKEN` | Client token. Prefer the env var so it stays out of shell history. Without one, an open gateway gives you an anonymous link |
+| `--host-header <mode>` | `rewrite` | `rewrite` sends `Host: localhost:<port>` to your app; `preserve` sends the public host |
+| `--sockets <n>` | `6` | Idle connections kept open to the gateway (1-10) |
+| `--quiet` | off | Hide per-request log lines |
+| `--version` | | Print the version |
+| `--help` | | Print usage |
+
+## Environment variables
+
+| Variable | Purpose |
+| --- | --- |
+| `OPEN_TUNNEL_SERVER` | Gateway public URL, for example `https://tunnel.yourdomain.com` |
+| `OPEN_TUNNEL_TOKEN` | Client token from the gateway owner. Leave it unset on an open gateway |
+
+## Examples
+
+```bash
+# Anonymous link on an open gateway
+open-tunnel 5173 --server https://rogers-tunnel.duckdns.org
+
+# Named link with a token (server and token from the environment)
+open-tunnel 5173 --name myapp
+
+# Pass the public host through to the app (some Next.js setups)
+open-tunnel 3000 --name myapp --host-header preserve
+
+# No per-request lines
+open-tunnel 8080 --quiet
+```
+
+## Output
+
+Each visitor request prints the time, method and path. Query strings are never printed.
+
+```
+16:42:07  GET /
+16:42:07  GET /assets/index.js
+16:42:08  GET /ws
+```
+
+If nothing listens on the port yet, the client warns you and visitors see `502` until your app starts:
+
+```
+Nothing is listening on localhost:3000 yet. Visitors will see 502 until it starts.
+```
+
+Press **Ctrl+C** to stop. The client tells the gateway to drop the name and prints `Stopped sharing.`
